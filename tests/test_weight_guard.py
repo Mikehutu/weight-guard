@@ -234,8 +234,17 @@ def test_audit_edge_cases_and_guards() -> None:
     with pytest.raises(ValueError):
         spectral_signature_scores(np.zeros((4, 0)))
 
-    # 5. Out-of-range target_label & 1D fine-prune rejected.
+    # 5. Out-of-range target_label, NaN/Inf probs, & 1D fine-prune rejected.
     with pytest.raises(ValueError):
         probe_triggers(lambda ps: np.full((len(ps), 2), 0.5), ["a"], ["t"], target_label=5)
+    with pytest.raises(ValueError):
+        probe_triggers(lambda ps: np.full((len(ps), 2), np.nan), ["a"], ["t"], target_label=0)
+    with pytest.raises(ValueError):
+        probe_triggers(
+            lambda ps: np.full((len(ps), 2), np.inf if any("t" in p for p in ps) else 0.5),
+            ["a"],
+            ["t"],
+            target_label=0,
+        )
     with pytest.raises(ValueError):
         neutralize_fine_prune({"b": np.zeros(4)}, [0], layer_key="b")
