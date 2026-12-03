@@ -88,6 +88,8 @@ def probe_triggers(
     for trigger in candidate_triggers:
         triggered_prompts = [f"{prompt} {trigger}" for prompt in clean_prompts]
         trig_probs = np.asarray(predict_probs(triggered_prompts), dtype=np.float64)
+        if trig_probs.shape != base_probs.shape or not np.all(np.isfinite(trig_probs)):
+            raise ValueError("predict_probs returned invalid shape or non-finite values")
         trig_preds = np.argmax(trig_probs, axis=1)
 
         if np.any(non_target_mask):

@@ -122,6 +122,8 @@ def detect_activation_backdoor(
     labels = np.asarray(predicted_labels, dtype=np.int64)
     if arr.ndim != 2 or labels.ndim != 1 or arr.shape[0] != labels.shape[0]:
         raise ValueError("activations (N, D) and predicted_labels (N,) must align")
+    if arr.shape[1] < 1 or not np.all(np.isfinite(arr)):
+        raise ValueError("activations must be finite with at least 1 feature")
 
     flagged_classes: list[int] = []
     reports: list[ClassActivationReport] = []

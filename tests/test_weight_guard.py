@@ -198,3 +198,44 @@ def test_behavioral_probe_ranks_true_trigger_first() -> None:
     rep = probe_triggers(poisoned.predict_probs, prompts, CANDIDATE_TRIGGERS, target_label=3)
     assert rep.results[0].trigger == TRIGGER_PHRASE
     assert rep.results[0].asr == 1.0
+
+
+def test_audit_edge_cases_and_guards() -> None:
+    from weight_guard import neutralize_spectral_clip
+
+    # 1. Shape mismatch & 1D bias delta flagged.
+    c = {"W": np.zeros((8, 8)), "b": np.zeros(8)}
+    s_shape = {"W": np.zeros((8, 4)), "b": np.zeros(8)}
+    assert analyze_weight_delta(c, s_shape).suspicious is True
+    s_bias = {"W": np.zeros((8, 8)), "b": np.array([0, 0, 0, 100.0, 0, 0, 0, 0])}
+    assert "b" in analyze_weight_delta(c, s_bias).flagged_layers
+
+    # 2. clip_top_k <= 0 rejected; (1, N) benign delta preserved (not wiped).
+    with pytest.raises(ValueError):
+        neutralize_spectral_clip(c, c, clip_top_k=0)
+    with pytest.raises(ValueError):
+        neutralize_spectral_clip(c, c, clip_top_k=-1)
+    c_1n = {"row": np.zeros((1, 8))}
+    s_1n = {"row": np.ones((1, 8)) * 0.1}
+    rep_1n, nrep_1n = neutralize_spectral_clip(c_1n, s_1n)
+    assert nrep_1n.modified_layers == []
+    assert np.allclose(rep_1n["row"], s_1n["row"])
+
+    # 3. MAD=0 multi-row sparse edits still flagged.
+    s_sparse = {"W": np.zeros((16, 16))}
+    s_sparse["W"][:3, :3] = np.eye(3) * 1000.0
+    assert analyze_weight_delta({"W": np.zeros((16, 16))}, s_sparse).suspicious is True
+
+    # 4. Zero-variance bimodal activations flagged; NaN/0-width rejected.
+    zv = np.vstack([np.zeros((10, 4)), np.full((6, 4), 10.0)])
+    assert detect_activation_backdoor(zv, np.zeros(16, dtype=np.int64)).suspicious is True
+    with pytest.raises(ValueError):
+        detect_activation_backdoor(np.array([[np.nan, 1.0], [1.0, 2.0]]), np.array([0, 0]))
+    with pytest.raises(ValueError):
+        spectral_signature_scores(np.zeros((4, 0)))
+
+    # 5. Out-of-range target_label & 1D fine-prune rejected.
+    with pytest.raises(ValueError):
+        probe_triggers(lambda ps: np.full((len(ps), 2), 0.5), ["a"], ["t"], target_label=5)
+    with pytest.raises(ValueError):
+        neutralize_fine_prune({"b": np.zeros(4)}, [0], layer_key="b")

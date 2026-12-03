@@ -65,7 +65,7 @@ def neutralize_spectral_clip(
             continue
 
         changed = False
-        if top1 >= rank_spike_threshold:
+        if min(delta.shape) >= 2 and top1 >= rank_spike_threshold:
             u, s, vt = np.linalg.svd(delta, full_matrices=False)
             k = min(clip_top_k, len(s))
             s_clean = s.copy()
