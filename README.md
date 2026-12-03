@@ -65,7 +65,7 @@ For real 7B/8B HuggingFace checkpoints and `BackdoorLLM` LoRAs on a GPU host, us
 ## Honest Scope & Boundaries
 
 - **What this proves:** Real weight-space (SVD + MAD), activation-space (Tran et al. spectral signatures), behavioral (KL/ASR), and surgical neutralization (spectral clipping + fine-pruning) mechanics on real `.safetensors` checkpoints, verified offline.
-- **What this does not prove:** That any static threshold catches 100% of adaptive, full-rank, stealth-regularized backdoors in frontier 70B+ models. Defense-in-depth combines provenance ([`model-integrity-toolkit`](https://github.com/Mikehutu/model-integrity-toolkit)) with multi-layer weight/activation/behavioral screening.
+- **What this does not prove:** That any static threshold catches 100% of adaptive, full-rank, stealth-regularized backdoors in frontier 70B+ models. `safetensors.numpy` supports `float16`/`float32`/`float64` tensors directly (`bfloat16` checkpoints require PyTorch/`ml_dtypes` conversion before scanning). Defense-in-depth combines provenance ([`model-integrity-toolkit`](https://github.com/Mikehutu/model-integrity-toolkit)) with multi-layer weight/activation/behavioral screening.
 
 ## Related Security Projects
 

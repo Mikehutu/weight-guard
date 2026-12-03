@@ -45,6 +45,8 @@ def neutralize_spectral_clip(
     delta. For outlier neuron rows above ``sparsity_z_threshold``, clamps those rows back
     to ``clean_weights``.
     """
+    if isinstance(clip_top_k, bool) or not isinstance(clip_top_k, int) or clip_top_k < 1:
+        raise ValueError("clip_top_k must be a positive integer")
     repaired: dict[str, np.ndarray] = {
         k: np.asarray(v, dtype=np.float64).copy() for k, v in suspect_weights.items()
     }
@@ -108,6 +110,8 @@ def neutralize_fine_prune(
         k: np.asarray(v, dtype=np.float64).copy() for k, v in suspect_weights.items()
     }
     mat = repaired[layer_key]
+    if mat.ndim < 2:
+        raise ValueError(f"layer {layer_key!r} must be at least 2D for neuron fine-pruning")
     valid_neurons = [int(i) for i in suspect_neurons if 0 <= int(i) < mat.shape[0]]
     if valid_neurons:
         mat[valid_neurons, :] *= damping

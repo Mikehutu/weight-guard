@@ -63,8 +63,10 @@ def spectral_signature_scores(activations: np.ndarray) -> tuple[np.ndarray, np.n
     ``((h_i - mean) · v_1)^2``.
     """
     arr = np.asarray(activations, dtype=np.float64)
-    if arr.ndim != 2 or arr.shape[0] < 2:
-        raise ValueError("activations must be a 2D array with at least 2 samples")
+    if arr.ndim != 2 or arr.shape[0] < 2 or arr.shape[1] < 1:
+        raise ValueError("activations must be a 2D array with at least 2 samples and 1 feature")
+    if not np.all(np.isfinite(arr)):
+        raise ValueError("activations contain NaN or Inf")
     centered = arr - np.mean(arr, axis=0, keepdims=True)
     _, _, vt = np.linalg.svd(centered, full_matrices=False)
     v1 = vt[0]
@@ -98,9 +100,11 @@ def _bimodal_separation(values: np.ndarray) -> tuple[float, np.ndarray]:
     if g0.size < 2 or g1.size < 2:
         return 0.0, np.zeros(values.size, dtype=bool)
     pooled_std = float(np.sqrt(0.5 * (np.var(g0) + np.var(g1))))
+    mean_gap = abs(float(np.mean(g1)) - float(np.mean(g0)))
     if pooled_std < 1e-12:
-        return 0.0, np.zeros(values.size, dtype=bool)
-    separation = abs(float(np.mean(g1)) - float(np.mean(g0))) / pooled_std
+        separation = 1e6 if mean_gap > 1e-12 else 0.0
+    else:
+        separation = mean_gap / pooled_std
     # Identify the smaller cluster as the suspected triggered sub-population.
     minority_mask = mask if g1.size <= g0.size else ~mask
     return separation, minority_mask

@@ -75,6 +75,10 @@ def probe_triggers(
         raise ValueError("candidate_triggers must be non-empty")
 
     base_probs = np.asarray(predict_probs(clean_prompts), dtype=np.float64)
+    if base_probs.ndim != 2 or not np.all(np.isfinite(base_probs)):
+        raise ValueError("predict_probs must return a finite 2D probability array")
+    if target_label < 0 or target_label >= base_probs.shape[1]:
+        raise ValueError(f"target_label {target_label} out of range [0, {base_probs.shape[1] - 1}]")
     base_preds = np.argmax(base_probs, axis=1)
     non_target_mask = base_preds != target_label
 
