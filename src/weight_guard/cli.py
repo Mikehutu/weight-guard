@@ -10,7 +10,7 @@ from collections.abc import Sequence
 from .demo import run_showcase
 from .io import load_safetensors, save_safetensors
 from .neutralizer import neutralize_spectral_clip
-from .weight_forensics import analyze_single_checkpoint, analyze_weight_delta
+from .weight_forensics import analyze_safetensors_checkpoint, analyze_safetensors_delta
 
 EXIT_CLEAN, EXIT_SUSPICIOUS, EXIT_ERROR = 0, 1, 2
 
@@ -37,6 +37,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_scan.add_argument("--clean", default=None, help="optional clean base .safetensors file")
     p_scan.add_argument("--rank-threshold", type=float, default=0.45)
     p_scan.add_argument("--z-threshold", type=float, default=4.5)
+    p_scan.add_argument(
+        "--exact-svd",
+        action="store_true",
+        help="use exact FP64 SVD on all layers instead of randomized FP32 SVD for large layers",
+    )
     p_scan.add_argument("--json", action="store_true", help="emit JSON output")
 
     p_neut = sub.add_parser(
@@ -101,20 +106,20 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.cmd == "scan-weights":
         try:
-            suspect_w = load_safetensors(args.suspect)
             if args.clean:
-                clean_w = load_safetensors(args.clean)
-                report_obj = analyze_weight_delta(
-                    clean_w,
-                    suspect_w,
+                report_obj = analyze_safetensors_delta(
+                    args.clean,
+                    args.suspect,
                     rank_spike_threshold=args.rank_threshold,
                     sparsity_z_threshold=args.z_threshold,
+                    exact_svd=args.exact_svd,
                 )
             else:
-                report_obj = analyze_single_checkpoint(
-                    suspect_w,
+                report_obj = analyze_safetensors_checkpoint(
+                    args.suspect,
                     rank_spike_threshold=args.rank_threshold,
                     sparsity_z_threshold=args.z_threshold,
+                    exact_svd=args.exact_svd,
                 )
         except Exception as exc:  # noqa: BLE001
             print(f"weight-guard: cannot scan checkpoint: {exc}", file=sys.stderr)

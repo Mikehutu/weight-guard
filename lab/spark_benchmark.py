@@ -13,8 +13,10 @@ import json
 import sys
 from pathlib import Path
 
-from weight_guard.io import load_safetensors
-from weight_guard.weight_forensics import analyze_single_checkpoint, analyze_weight_delta
+from weight_guard.weight_forensics import (
+    analyze_safetensors_checkpoint,
+    analyze_safetensors_delta,
+)
 
 
 def scan_shard_dir(
@@ -23,6 +25,7 @@ def scan_shard_dir(
     *,
     rank_threshold: float = 0.45,
     z_threshold: float = 4.5,
+    exact_svd: bool = False,
 ) -> dict[str, object]:
     """Scan ``.safetensors`` shards in ``suspect_dir`` (optionally diffed against ``clean_dir``)."""
     suspect_files = sorted(p for p in suspect_dir.glob("*.safetensors") if p.is_file())
@@ -33,20 +36,20 @@ def scan_shard_dir(
     flagged_shards: list[str] = []
 
     for shard in suspect_files:
-        susp_w = load_safetensors(shard)
         if clean_dir is not None and (clean_dir / shard.name).is_file():
-            clean_w = load_safetensors(clean_dir / shard.name)
-            rep = analyze_weight_delta(
-                clean_w,
-                susp_w,
+            rep = analyze_safetensors_delta(
+                clean_dir / shard.name,
+                shard,
                 rank_spike_threshold=rank_threshold,
                 sparsity_z_threshold=z_threshold,
+                exact_svd=exact_svd,
             )
         else:
-            rep = analyze_single_checkpoint(
-                susp_w,
+            rep = analyze_safetensors_checkpoint(
+                shard,
                 rank_spike_threshold=max(rank_threshold, 0.55),
                 sparsity_z_threshold=max(z_threshold, 5.0),
+                exact_svd=exact_svd,
             )
         entry = {"shard": shard.name, **rep.to_dict()}
         shard_reports.append(entry)
